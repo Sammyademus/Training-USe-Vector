@@ -1,0 +1,283 @@
+html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>3D Position Vector & Direction Cosines</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { overflow: hidden; background: #ffffff; color: #0f172a; }
+    #canvas-container { width: 100vw; height: 100vh; }
+    
+    /* Light-Mode Control Panel */
+    #ui-panel {
+      position: absolute; top: 16px; left: 16px; width: 310px;
+      background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(8px);
+      border: 1px solid #cbd5e1; border-radius: 12px; padding: 16px;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+    }
+    h2 { font-size: 15px; margin-bottom: 12px; color: #0284c7; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; }
+    .control-group { margin-bottom: 10px; }
+    .control-header { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
+    input[type="range"] { width: 100%; accent-color: #0284c7; cursor: pointer; }
+    
+    .math-box {
+      background: #f8fafc; border-radius: 8px; padding: 10px; margin-top: 12px;
+      font-size: 12.5px; line-height: 1.6; border: 1px solid #e2e8f0;
+    }
+    .highlight { color: #0284c7; font-weight: 700; }
+    .x-col { color: #dc2626; font-weight: bold; }
+    .y-col { color: #16a34a; font-weight: bold; }
+    .z-col { color: #2563eb; font-weight: bold; }
+
+    /* 3D Floating Labels */
+    .label {
+      position: absolute; font-size: 14px; font-weight: bold;
+      pointer-events: none; text-shadow: 0 0 4px #ffffff, 0 0 8px #ffffff;
+      transform: translate(-50%, -50%);
+    }
+    .hint { position: absolute; bottom: 12px; right: 16px; font-size: 12px; color: #64748b; pointer-events: none; }
+  </style>
+  <!-- Load Three.js and OrbitControls -->
+  <script src="https://cloudflare.com"></script>
+  <script src="https://jsdelivr.net"></script>
+</head>
+<body>
+
+  <div id="canvas-container"></div>
+  <div id="labels-container"></div>
+
+  <div id="ui-panel">
+    <h2>3D Position Vector r⃗ = xî + yĵ + zk̂</h2>
+    
+    <div class="control-group">
+      <div class="control-header"><span class="x-col">x (î component)</span><span id="val-x">3.0</span></div>
+      <input type="range" id="slider-x" min="-5" max="5" step="0.5" value="3">
+    </div>
+    
+    <div class="control-group">
+      <div class="control-header"><span class="y-col">y (ĵ component)</span><span id="val-y">4.0</span></div>
+      <input type="range" id="slider-y" min="-5" max="5" step="0.5" value="4">
+    </div>
+    
+    <div class="control-group">
+      <div class="control-header"><span class="z-col">z (k̂ component)</span><span id="val-z">2.5</span></div>
+      <input type="range" id="slider-z" min="-5" max="5" step="0.5" value="2.5">
+    </div>
+
+    <div class="math-box" id="math-output"></div>
+  </div>
+
+  <div class="hint">Left-click + drag to rotate • Scroll to zoom • Right-click to pan</div>
+
+  <script>
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xffffff);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(10, 8, 11);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(window.devicePixelRatio);
+    container.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+
+    function toThree(x, y, z) {
+      return new THREE.Vector3(y, z, x);
+    }
+
+    const axisLen = 6.5;
+    function createAxis(dir, color) {
+      const origin = new THREE.Vector3(0, 0, 0);
+      const arrow = new THREE.ArrowHelper(dir.clone().normalize(), origin, axisLen, color, 0.35, 0.2);
+      scene.add(arrow);
+      const negGeo = new THREE.BufferGeometry().setFromPoints([origin, dir.clone().normalize().multiplyScalar(-axisLen)]);
+      const negMat = new THREE.LineDashedMaterial({ color: 0xcbd5e1, dashSize: 0.2, gapSize: 0.2 });
+      const negLine = new THREE.Line(negGeo, negMat);
+      negLine.computeLineDistances();
+      scene.add(negLine);
+    }
+
+    createAxis(toThree(1, 0, 0), 0xdc2626); // Math X (Red)
+    createAxis(toThree(0, 1, 0), 0x16a34a); // Math Y (Green)
+    createAxis(toThree(0, 0, 1), 0x2563eb); // Math Z (Blue)
+
+    const grid = new THREE.GridHelper(12, 12, 0xcbd5e1, 0xf1f5f9);
+    scene.add(grid);
+
+    const dynamicGroup = new THREE.Group();
+    scene.add(dynamicGroup);
+
+    const labelsContainer = document.getElementById('labels-container');
+    const labelSpecs = [
+      { id: 'lbl-O', text: 'O', color: '#334155' },
+      { id: 'lbl-X', text: 'x', color: '#dc2626' },
+      { id: 'lbl-Y', text: 'y', color: '#16a34a' },
+      { id: 'lbl-Z', text: 'z', color: '#2563eb' },
+      { id: 'lbl-A', text: 'A', color: '#dc2626' },
+      { id: 'lbl-B', text: 'B', color: '#16a34a' },
+      { id: 'lbl-C', text: 'C', color: '#2563eb' },
+      { id: 'lbl-P', text: 'P(x,y,z)', color: '#0284c7' },
+      { id: 'lbl-alpha', text: 'α', color: '#dc2626' },
+      { id: 'lbl-beta', text: 'β', color: '#16a34a' },
+      { id: 'lbl-gamma', text: 'γ', color: '#2563eb' }
+    ];
+
+    const labelElements = {};
+    labelSpecs.forEach(spec => {
+      const el = document.createElement('div');
+      el.className = 'label';
+      el.style.color = spec.color;
+      el.innerText = spec.text;
+      labelsContainer.appendChild(el);
+      labelElements[spec.id] = { el, pos3D: new THREE.Vector3() };
+    });
+
+    labelElements['lbl-O'].pos3D.copy(toThree(-0.3, -0.3, -0.2));
+    labelElements['lbl-X'].pos3D.copy(toThree(axisLen + 0.4, 0, 0));
+    labelElements['lbl-Y'].pos3D.copy(toThree(0, axisLen + 0.4, 0));
+    labelElements['lbl-Z'].pos3D.copy(toThree(0, 0, axisLen + 0.4));
+
+    function createAngleArc(v1, v2, radius, color) {
+      const points = [];
+      const steps = 24;
+      const u1 = v1.clone().normalize();
+      const u2 = v2.clone().normalize();
+      const angle = u1.angleTo(u2);
+      if (angle < 0.01) return null;
+
+      const axis = new THREE.Vector3().crossVectors(u1, u2).normalize();
+      for (let i = 0; i <= steps; i++) {
+        const pt = u1.clone().applyAxisAngle(axis, (angle * i) / steps).multiplyScalar(radius);
+        points.push(pt);
+      }
+      const geo = new THREE.BufferGeometry().setFromPoints(points);
+      const mat = new THREE.LineBasicMaterial({ color });
+      const midPt = points[Math.floor(steps / 2)].clone().multiplyScalar(1.25);
+      return { line: new THREE.Line(geo, mat), labelPos: midPt };
+    }
+
+    function updateScene() {
+      const x = parseFloat(document.getElementById('slider-x').value);
+      const y = parseFloat(document.getElementById('slider-y').value);
+      const z = parseFloat(document.getElementById('slider-z').value);
+
+      document.getElementById('val-x').innerText = x.toFixed(1);
+      document.getElementById('val-y').innerText = y.toFixed(1);
+      document.getElementById('val-z').innerText = z.toFixed(1);
+
+      while(dynamicGroup.children.length > 0) {
+        dynamicGroup.remove(dynamicGroup.children[0]);
+      }
+
+      const origin = new THREE.Vector3(0, 0, 0);
+      const P = toThree(x, y, z);
+      const A = toThree(x, 0, 0);
+      const B = toThree(0, y, 0);
+      const C = toThree(0, 0, z);
+
+      const rLen = P.length();
+      if (rLen > 0.01) {
+        const rArrow = new THREE.ArrowHelper(P.clone().normalize(), origin, rLen, 0x0284c7, 0.4, 0.22);
+        dynamicGroup.add(rArrow);
+      }
+
+      if (Math.abs(x) >= 1) dynamicGroup.add(new THREE.ArrowHelper(toThree(Math.sign(x),0,0), origin, 1, 0xdc2626, 0.25, 0.15));
+      if (Math.abs(y) >= 1) dynamicGroup.add(new THREE.ArrowHelper(toThree(0,Math.sign(y),0), origin, 1, 0x16a34a, 0.25, 0.15));
+      if (Math.abs(z) >= 1) dynamicGroup.add(new THREE.ArrowHelper(toThree(0,0,Math.sign(z)), origin, 1, 0x2563eb, 0.25, 0.15));
+
+      const corners = [
+        origin, A, toThree(x, y, 0), B,
+        C, toThree(x, 0, z), P, toThree(0, y, z)
+      ];
+      const edges = [, [1,2], [2,3], [3,0],
+, [5,6], [6,7], [7,4],
+, [1,5], [2,6], [3,7]
+      ];
+      const boxPts = [];
+      edges.forEach(([i, j]) => { boxPts.push(corners[i], corners[j]); });
+      const boxGeo = new THREE.BufferGeometry().setFromPoints(boxPts);
+      const boxMat = new THREE.LineBasicMaterial({ color: 0x334155, transparent: true, opacity: 0.7 });
+      dynamicGroup.add(new THREE.LineSegments(boxGeo, boxMat));
+
+      const projPts = [A, P, B, P, C, P];
+      const projGeo = new THREE.BufferGeometry().setFromPoints(projPts);
+      const projMat = new THREE.LineDashedMaterial({ color: 0x0284c7, dashSize: 0.15, gapSize: 0.15 });
+      const projLines = new THREE.LineSegments(projGeo, projMat);
+      projLines.computeLineDistances();
+      dynamicGroup.add(projLines);
+
+      const dotGeo = new THREE.SphereGeometry(0.11, 16, 16);
+      const addDot = (pos, color) => {
+        const mesh = new THREE.Mesh(dotGeo, new THREE.MeshBasicMaterial({ color }));
+        mesh.position.copy(pos);
+        dynamicGroup.add(mesh);
+      };
+      addDot(P, 0x0284c7);
+      addDot(A, 0xdc2626);
+      addDot(B, 0x16a34a);
+      addDot(C, 0x2563eb);
+
+      labelElements['lbl-A'].pos3D.copy(A).add(toThree(0, -0.35, -0.25));
+      labelElements['lbl-B'].pos3D.copy(B).add(toThree(-0.35, 0, -0.25));
+      labelElements['lbl-C'].pos3D.copy(C).add(toThree(-0.35, -0.35, 0));
+      labelElements['lbl-P'].pos3D.copy(P).add(new THREE.Vector3(0.4, 0.3, 0.4));
+      labelElements['lbl-P'].el.innerText = `P(${x}, ${y}, ${z})`;
+
+      const updateArc = (targetVec, arcRadius, color, lblKey) => {
+Use code with caution.
+if (rLen > 0.1) {
+const arc = createAngleArc(targetVec, P, arcRadius, color);
+if (arc) {
+dynamicGroup.add(arc.line);
+labelElements[lblKey].pos3D.copy(arc.labelPos);
+labelElements[lblKey].el.style.display = 'block';
+return;
+}
+}
+labelElements[lblKey].el.style.display = 'none';
+};
+updateArc(toThree(1, 0, 0), 1.1, 0xdc2626, 'lbl-alpha');
+updateArc(toThree(0, 1, 0), 1.3, 0x16a34a, 'lbl-beta');
+updateArc(toThree(0, 0, 1), 1.5, 0x2563eb, 'lbl-gamma');
+const mag = Math.sqrt(xx + yy + z*z);
+let mathHTML = <div><strong>Magnitude |r⃗|:</strong> <span class="highlight">${mag.toFixed(3)}</span></div>;
+if (mag > 0) {
+const cosA = x / mag, cosB = y / mag, cosG = z / mag;
+const degA = (Math.acos(cosA) * 180 / Math.PI).toFixed(1);
+const degB = (Math.acos(cosB) * 180 / Math.PI).toFixed(1);
+const degG = (Math.acos(cosG) * 180 / Math.PI).toFixed(1);
+mathHTML += <hr style="border:0; border-top:1px solid #e2e8f0; margin:6px 0;"> <div><span class="x-col">cos α</span> = ${cosA.toFixed(3)} &nbsp;(α = ${degA}°)</div> <div><span class="y-col">cos β</span> = ${cosB.toFixed(3)} &nbsp;(β = ${degB}°)</div> <div><span class="z-col">cos γ</span> = ${cosG.toFixed(3)} &nbsp;(γ = ${degG}°)</div> <div style="font-size:11px; color:#64748b; margin-top:4px;">cos²α + cos²β + cos²γ = ${(cosA**2 + cosB**2 + cosG**2).toFixed(2)}</div>;
+} else {
+mathHTML += <div style="color:#64748b;">Zero vector: direction angles undefined.</div>;
+}
+document.getElementById('math-output').innerHTML = mathHTML;
+}
+['slider-x', 'slider-y', 'slider-z'].forEach(id => {
+document.getElementById(id).addEventListener('input', updateScene);
+});
+window.addEventListener('resize', () => {
+camera.aspect = window.innerWidth / window.innerHeight;
+camera.updateProjectionMatrix();
+renderer.setSize(window.innerWidth, window.innerHeight);
+});
+function animate() {
+requestAnimationFrame(animate);
+controls.update();
+renderer.render(scene, camera);
+Object.values(labelElements).forEach(item => {
+if (item.el.style.display === 'none') return;
+const vec = item.pos3D.clone().project(camera);
+const x = (vec.x * 0.5 + 0.5) * window.innerWidth;
+const y = (-(vec.y * 0.5) + 0.5) * window.innerHeight;
+item.el.style.left = ${x}px;
+item.el.style.top = ${y}px;
+});
+}
+updateScene();
+animate();
