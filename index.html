@@ -1,4 +1,3 @@
-html
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -10,7 +9,6 @@ html
     body { overflow: hidden; background: #ffffff; color: #0f172a; }
     #canvas-container { width: 100vw; height: 100vh; }
     
-    /* Light-Mode Control Panel */
     #ui-panel {
       position: absolute; top: 16px; left: 16px; width: 310px;
       background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(8px);
@@ -31,7 +29,6 @@ html
     .y-col { color: #16a34a; font-weight: bold; }
     .z-col { color: #2563eb; font-weight: bold; }
 
-    /* 3D Floating Labels */
     .label {
       position: absolute; font-size: 14px; font-weight: bold;
       pointer-events: none; text-shadow: 0 0 4px #ffffff, 0 0 8px #ffffff;
@@ -39,9 +36,8 @@ html
     }
     .hint { position: absolute; bottom: 12px; right: 16px; font-size: 12px; color: #64748b; pointer-events: none; }
   </style>
-  <!-- Load Three.js and OrbitControls -->
-  <script src="https://cloudflare.com"></script>
-  <script src="https://jsdelivr.net"></script>
+  <script src="https://unpkg.com"></script>
+  <script src="https://unpkg.com"></script>
 </head>
 <body>
 
@@ -103,9 +99,9 @@ html
       scene.add(negLine);
     }
 
-    createAxis(toThree(1, 0, 0), 0xdc2626); // Math X (Red)
-    createAxis(toThree(0, 1, 0), 0x16a34a); // Math Y (Green)
-    createAxis(toThree(0, 0, 1), 0x2563eb); // Math Z (Blue)
+    createAxis(toThree(1, 0, 0), 0xdc2626);
+    createAxis(toThree(0, 1, 0), 0x16a34a);
+    createAxis(toThree(0, 0, 1), 0x2563eb);
 
     const grid = new THREE.GridHelper(12, 12, 0xcbd5e1, 0xf1f5f9);
     scene.add(grid);
@@ -227,57 +223,10 @@ html
       labelElements['lbl-B'].pos3D.copy(B).add(toThree(-0.35, 0, -0.25));
       labelElements['lbl-C'].pos3D.copy(C).add(toThree(-0.35, -0.35, 0));
       labelElements['lbl-P'].pos3D.copy(P).add(new THREE.Vector3(0.4, 0.3, 0.4));
-      labelElements['lbl-P'].el.innerText = `P(${x}, ${y}, ${z})`;
+      labelElements['lbl-P'].el.innerText = 'P(' + x + ', ' + y + ', ' + z + ')';
 
       const updateArc = (targetVec, arcRadius, color, lblKey) => {
-Use code with caution.
-if (rLen > 0.1) {
-const arc = createAngleArc(targetVec, P, arcRadius, color);
-if (arc) {
-dynamicGroup.add(arc.line);
-labelElements[lblKey].pos3D.copy(arc.labelPos);
-labelElements[lblKey].el.style.display = 'block';
-return;
-}
-}
-labelElements[lblKey].el.style.display = 'none';
-};
-updateArc(toThree(1, 0, 0), 1.1, 0xdc2626, 'lbl-alpha');
-updateArc(toThree(0, 1, 0), 1.3, 0x16a34a, 'lbl-beta');
-updateArc(toThree(0, 0, 1), 1.5, 0x2563eb, 'lbl-gamma');
-const mag = Math.sqrt(xx + yy + z*z);
-let mathHTML = <div><strong>Magnitude |r⃗|:</strong> <span class="highlight">${mag.toFixed(3)}</span></div>;
-if (mag > 0) {
-const cosA = x / mag, cosB = y / mag, cosG = z / mag;
-const degA = (Math.acos(cosA) * 180 / Math.PI).toFixed(1);
-const degB = (Math.acos(cosB) * 180 / Math.PI).toFixed(1);
-const degG = (Math.acos(cosG) * 180 / Math.PI).toFixed(1);
-mathHTML += <hr style="border:0; border-top:1px solid #e2e8f0; margin:6px 0;"> <div><span class="x-col">cos α</span> = ${cosA.toFixed(3)} &nbsp;(α = ${degA}°)</div> <div><span class="y-col">cos β</span> = ${cosB.toFixed(3)} &nbsp;(β = ${degB}°)</div> <div><span class="z-col">cos γ</span> = ${cosG.toFixed(3)} &nbsp;(γ = ${degG}°)</div> <div style="font-size:11px; color:#64748b; margin-top:4px;">cos²α + cos²β + cos²γ = ${(cosA**2 + cosB**2 + cosG**2).toFixed(2)}</div>;
-} else {
-mathHTML += <div style="color:#64748b;">Zero vector: direction angles undefined.</div>;
-}
-document.getElementById('math-output').innerHTML = mathHTML;
-}
-['slider-x', 'slider-y', 'slider-z'].forEach(id => {
-document.getElementById(id).addEventListener('input', updateScene);
-});
-window.addEventListener('resize', () => {
-camera.aspect = window.innerWidth / window.innerHeight;
-camera.updateProjectionMatrix();
-renderer.setSize(window.innerWidth, window.innerHeight);
-});
-function animate() {
-requestAnimationFrame(animate);
-controls.update();
-renderer.render(scene, camera);
-Object.values(labelElements).forEach(item => {
-if (item.el.style.display === 'none') return;
-const vec = item.pos3D.clone().project(camera);
-const x = (vec.x * 0.5 + 0.5) * window.innerWidth;
-const y = (-(vec.y * 0.5) + 0.5) * window.innerHeight;
-item.el.style.left = ${x}px;
-item.el.style.top = ${y}px;
-});
-}
-updateScene();
-animate();
+        if (rLen > 0.1) {
+          const arc = createAngleArc(targetVec, P, arcRadius, color);
+          if (arc) {
+            dynamicGroup.add(arc.line);
